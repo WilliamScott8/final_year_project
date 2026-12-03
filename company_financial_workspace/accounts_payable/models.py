@@ -98,6 +98,7 @@ vendors:
     approvals:
       - approved_by: r.hughes
         role: finance_manager
+        approved_date: "2026-11-10"
         
 
 Goods Receipt Yaml Template
@@ -356,8 +357,8 @@ class GoodsReceiptLine(BaseModel):
 
 class GoodsReceipt(BaseModel):
     """One GRN per delivery. A PO delivered in instalments has several GRNs."""
-    grn_id: str
-    po_id: str
+    grn_id: str # One delivery, multiple can come from one order
+    po_id: str # One order
     received_date: date
     received_by: str
     lines: list[GoodsReceiptLine]
