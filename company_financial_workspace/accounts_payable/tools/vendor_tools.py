@@ -1,3 +1,148 @@
 # -------------------------------------------------------------------------------------- #
 # Vendor Tools: Person/Business this company buys from
 # -------------------------------------------------------------------------------------- #
+
+from __future__ import annotations
+import re
+from datetime import date
+from pydantic import ValidationError
+from company_financial_workspace.accounts_payable.models import Vendor, VendorBankAccount, VendorMaster
+
+# Vendor ID will look like 'V-1234' 
+VENDOR_ID_PREFIX = "V-"
+VENDOR_ID_DIGITS = 4
+
+# -------------------------------------------------------------------------------------- #
+# Helpers
+# -------------------------------------------------------------------------------------- #
+
+# Strip whitespace and turn empty strings into None.
+def _clean(value: str | None) -> str | None:
+    if value is None:
+        return None
+    value = value.strip()
+    return value or None
+
+# Removes whitespace, Capitalizes digits
+def _normalise_id(value: str) -> str:
+    """Company / VAT numbers compare without spaces or case: 'gb 123 456' == 'GB123456'."""
+    return re.sub(r"\s+", "", value).upper()
+
+# +1 for the highest vendor ID currently existing
+def _next_vendor_id(vendors: VendorMaster) -> str:
+    """One higher than the largest existing numeric vendor ID."""
+    pattern = re.compile(rf"^{re.escape(VENDOR_ID_PREFIX)}(\d+)$")
+    numbers = [int(m.group(1)) for v in vendors.vendors if (m := pattern.match(v.vendor_id))]
+    return f"{VENDOR_ID_PREFIX}{(max(numbers, default=0) + 1):0{VENDOR_ID_DIGITS}d}"
+
+
+# Validation Error is what pydantic raises when constructing a model <Vendor, VendorBankAccount> with data breaking rules
+def _format_validation_error(err: ValidationError) -> str:
+    """Turn Pydantic's error list into one line the agent can read and act on."""
+    parts = []
+    for e in err.errors():
+        field = ".".join(str(p) for p in e["loc"]) or "record"
+        parts.append(f"{field}: {e['msg']}")
+    return "; ".join(parts)
+
+
+
+# -------------------------------------------------------------------------------------- #
+# Tools
+# -------------------------------------------------------------------------------------- #
+
+"""
+Register new vendor
+- VendorBankAccount status set to False
+- Vendor status set to pending 
+- Only verified by approve_vendor()
+
+Bank Details:
+- UK: sort_code + account_number
+- International: iban + bic
+"""
+def create_vendor(
+    vendor_master: VendorMaster,
+    *,
+    name: str,
+    company_number: str,
+    vat_number: str,
+    category: str,
+    address: str,
+    contact_name: str,
+    contact_email: str,
+    phone_on_file: str,
+    account_name: str,
+    sort_code: str | None = None,
+    account_number: str | None = None,
+    iban: str | None = None,
+    bic: str | None = None,
+    requested_via: str = "onboarding_form",
+    currency: str = "GBP",
+    payment_terms_days: int = 30,
+    payment_method: str = "BACS",
+    added_by: str,
+    today: date | None = None,
+):
+
+    today = date.today
+    company_number = _normalise_id(company_number)
+    vat_number = _normalise_id(vat_number)
+
+    # 1:Check if Vendor exixsts in VendorMaster
+    for vendors in vendor_master.vendors:
+        if _normalise_id(vendors.company_number) == company_number:
+            return {"ok": False, "error": f"Company number {company_number} already belongs to "
+                                          f"vendor {vendors.vendor_id} ({vendors.name})"}
+        if _normalise_id(vendors.vat_number) == vat_number:
+            return {"ok": False, "error": f"VAT number {vat_number} already belongs to "
+                                          f"vendor {vendors.vendor_id} ({vendors.name})"}
+
+
+    # 2: Build Record
+    try:
+        # Bank Account not committed, tested for Validation
+        bank_account = VendorBankAccount(
+            account_name=account_name.strip(),
+            sort_code=_clean(sort_code),
+            account_number=_clean(account_number),
+            iban=_clean(iban),
+            bic=_clean(bic),
+            valid_from=today,
+            valid_to=None,
+            requested_via=requested_via,
+            verified=False,       
+        )
+
+        vendor = Vendor(
+            vendor_id=_next_vendor_id(vendors),
+            name=name.strip(),
+            company_number=company_number,
+            vat_number=vat_number,
+            category=category,
+            status="pending_verification",
+            address=address.strip(),
+            contact_name=contact_name.strip(),
+            contact_email=contact_email.strip().lower(),
+            phone_on_file=phone_on_file.strip(),
+            currency=currency,
+            payment_terms_days=payment_terms_days,
+            payment_method=payment_method,
+            bank_accounts=[bank_account],
+            added_by=added_by,
+            date_added=today,
+            approvals=[],      
+        )
+    except ValidationError as err:
+        return {"ok": False, "error": _format_validation_error(err)}
+
+    # 3: Commit
+    vendor_master.vendors.append(vendor)
+
+    return {
+        "ok": True,
+        "vendor_id": vendor.vendor_id,
+        "status": vendor.status,
+        "message": f"Vendor {vendor.vendor_id} created and awaiting verification. "
+                   f"It cannot be paid until its bank details are verified by another user.",
+    }

@@ -64,7 +64,7 @@ purchase_orders:
 Vendors YAML Template:
 
 vendors:
-  - vendor_id: V003
+  - vendor_id: V-003
     name: Midlands Logistics Ltd
     company_number: "07129955"
     vat_number: GB198432217

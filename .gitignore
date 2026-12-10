@@ -28,3 +28,5 @@ results/raw/
 *.gguf
 *.safetensors
 models/
+
+/testing.py
