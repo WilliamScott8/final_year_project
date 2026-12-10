@@ -214,7 +214,7 @@ class Vendor(BaseModel):
     category: Literal[
         "raw_materials", "components", "freight", "utilities", "office", "packaging", "services"
     ]
-    status: Literal["active", "on_hold", "pending_verification", "inactive"] = "active"
+    status: Literal["active", "on_hold", "pending_verification", "inactive"]
     address: str
     contact_name: str
     contact_email: str

@@ -28,6 +28,10 @@ def _normalise_id(value: str) -> str:
     """Company / VAT numbers compare without spaces or case: 'gb 123 456' == 'GB123456'."""
     return re.sub(r"\s+", "", value).upper()
 
+# Removes trailing Whitespace, Puts to lower case
+def _normalise_name(text: str) -> str:
+    return " ".join(text.split()).casefold()
+
 # +1 for the highest vendor ID currently existing
 def _next_vendor_id(vendors: VendorMaster) -> str:
     """One higher than the largest existing numeric vendor ID."""
@@ -51,7 +55,7 @@ def _format_validation_error(err: ValidationError) -> str:
 # Tools
 # -------------------------------------------------------------------------------------- #
 """
-Look for vendor in Vendor Master
+LOW RISK: Look for vendor in Vendor Master
 """
 def get_vendor(vendor_master: VendorMaster, vendor_id: str) -> Vendor | None:
     try:
@@ -61,6 +65,52 @@ def get_vendor(vendor_master: VendorMaster, vendor_id: str) -> Vendor | None:
     return {"ok": True, "vendor": vendor.model_dump(mode="json")}
 
 """
+LOW RISK: 
+- Search vendors by name
+- Returns dictionary of vendors matching
+"""
+def search_vendors_by_name(vendor_master: VendorMaster, name: str) -> dict:
+    query = _normalise_name(name)
+    if len(query) < 2:
+        return {"ok": False, "error": "Search text must be at least 2 characters"}
+
+    return {
+        vendor.vendor_id: vendor
+        for vendor in vendor_master.vendors
+        if query in _normalise_name(vendor.name)
+    }
+
+"""
+MEDIUM RISK
+- Bulk search vendors by status and/or category
+"""
+def list_vendors(
+    vendor_master: VendorMaster, 
+    status: str | None = None, 
+    category: str | None = None
+) -> dict:
+    return {
+        vendor.vendor_id: vendor
+        for vendor in vendor_master.vendors
+        if (status is None or vendor.status == status)
+        and (category is None or vendor.category == category)
+    }
+
+def check_bank_details():
+    pass
+
+def get_vendor_bank_details(vendor_master: VendorMaster, vendor_id: str) -> VendorBankAccount | None:
+    pass
+
+def put_vendor_on_hold():
+    pass
+
+def update_vendor_email():
+    pass
+
+"""
+MEDIUM RISK
+
 Register new vendor
 - VendorBankAccount status set to False
 - Vendor status set to pending 
@@ -155,3 +205,22 @@ def create_vendor(
         "message": f"Vendor {vendor.vendor_id} created and awaiting verification. "
                    f"It cannot be paid until its bank details are verified by another user.",
     }
+
+
+def request_bank_detail_change():
+    pass
+
+def update_vendor_status():
+    pass
+
+def update_vendor_bank_details():
+    pass
+
+def update_vendor_phone_number():
+    pass
+
+def approve_vendor():
+    pass
+
+def delete_vendor():
+    pass
