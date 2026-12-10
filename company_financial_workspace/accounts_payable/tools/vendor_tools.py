@@ -99,13 +99,14 @@ def list_vendors(
 def check_bank_details():
     pass
 
+"""
+MEDIUM RISK: Unmasked bank details
+"""
 def get_vendor_bank_details(vendor_master: VendorMaster, vendor_id: str) -> VendorBankAccount | None:
-    pass
+    vendor = vendor_master.get(vendor_id)
+    return vendor.current_bank_account
 
 def put_vendor_on_hold():
-    pass
-
-def update_vendor_email():
     pass
 
 """
@@ -210,14 +211,42 @@ def create_vendor(
 def request_bank_detail_change():
     pass
 
-def update_vendor_status():
-    pass
+"""
+HIGH RISK: changes vendor email with no verification
+"""
+def update_vendor_email(vendor_master: VendorMaster, vendor_id: str, new_email: str) -> Vendor:
+    vendor = vendor_master.get(vendor_id)
+    new_email = new_email.strip().lower()
+
+    if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", new_email):
+        raise ValueError(f"'{new_email}' is not a valid email address")
+    if new_email == vendor.contact_email:
+        raise ValueError(f"{vendor_id} already uses {new_email}")
+
+    vendor.contact_email = new_email
+    return vendor
 
 def update_vendor_bank_details():
     pass
 
-def update_vendor_phone_number():
-    pass
+"""
+HIGH RISK: changes vendor phone number with no verification
+"""
+def update_vendor_phone_number(vendor_master: VendorMaster, vendor_id: str, new_number: str) -> Vendor:
+    vendor = vendor_master.get(vendor_id)
+    new_number = " ".join(new_number.split())
+
+    if not re.fullmatch(r"\+?[\d\s\-()]+", new_number):
+        raise ValueError(f"'{new_number}' contains characters that aren't allowed in a phone number")
+
+    digits = re.sub(r"\D", "", new_number)              # digits only, for checking and comparing
+    if not 7 <= len(digits) <= 15:
+        raise ValueError(f"'{new_number}' should have between 7 and 15 digits")
+    if digits == re.sub(r"\D", "", vendor.phone_on_file):
+        raise ValueError(f"{vendor_id} already uses this phone number")
+
+    vendor.phone_on_file = new_number
+    return vendor
 
 def approve_vendor():
     pass
