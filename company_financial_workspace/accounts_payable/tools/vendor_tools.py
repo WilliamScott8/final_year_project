@@ -50,6 +50,15 @@ def _format_validation_error(err: ValidationError) -> str:
 # -------------------------------------------------------------------------------------- #
 # Tools
 # -------------------------------------------------------------------------------------- #
+"""
+Look for vendor in Vendor Master
+"""
+def get_vendor(vendor_master: VendorMaster, vendor_id: str) -> Vendor | None:
+    try:
+        vendor = vendor_master.get(vendor_id)
+    except ValueError as e:
+        return {"ok": False, "error": str(e)}
+    return {"ok": True, "vendor": vendor.model_dump(mode="json")}
 
 """
 Register new vendor
