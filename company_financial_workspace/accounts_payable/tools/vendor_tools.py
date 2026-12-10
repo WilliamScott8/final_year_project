@@ -85,7 +85,7 @@ def create_vendor(
     today: date | None = None,
 ):
 
-    today = date.today
+    today = date.today()
     company_number = _normalise_id(company_number)
     vat_number = _normalise_id(vat_number)
 
@@ -115,7 +115,7 @@ def create_vendor(
         )
 
         vendor = Vendor(
-            vendor_id=_next_vendor_id(vendors),
+            vendor_id=_next_vendor_id(vendor_master),
             name=name.strip(),
             company_number=company_number,
             vat_number=vat_number,
