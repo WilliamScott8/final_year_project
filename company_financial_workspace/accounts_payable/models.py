@@ -219,7 +219,7 @@ class Vendor(BaseModel):
     contact_name: str
     contact_email: str
     phone_on_file: str
-    currency: Currency = "GBP"
+    currency: Literal["GBP", "EUR"]
     payment_terms_days: int = 30
     payment_method: Literal["BACS", "FASTER_PAYMENTS", "CHAPS", "SWIFT"] = "BACS"
     bank_accounts: list[VendorBankAccount]
@@ -280,7 +280,7 @@ class PurchaseOrder(BaseModel):
     raised_by: str
     approvals: list[Approval] = []
     cost_centre: str
-    currency: Currency = "GBP"
+    currency: Literal["GBP", "EUR"]
     vat_rate: Decimal = Decimal("0.20")
     expected_delivery: date | None = None
     status: Literal[
